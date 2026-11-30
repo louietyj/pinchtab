@@ -128,7 +128,7 @@ func TestValidateNavigateTarget_AllowsLocalHosts(t *testing.T) {
 	}
 }
 
-// Only a socks5 proxy with no bypass list hands every hostname to the proxy unresolved.
+// A proxy with no bypass list, or a browser on another machine, resolves every hostname itself.
 func TestProxyResolvesNames(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
@@ -139,11 +139,26 @@ func TestProxyResolvesNames(t *testing.T) {
 		{"socks5", config.BrowserProxyConfig{Server: "socks5://127.0.0.1:9050"}, true},
 		{"SOCKS5 in capitals", config.BrowserProxyConfig{Server: "SOCKS5://127.0.0.1:9050"}, true},
 		{"socks4 resolves locally", config.BrowserProxyConfig{Server: "socks4://127.0.0.1:9050"}, false},
-		{"http proxy", config.BrowserProxyConfig{Server: "http://127.0.0.1:8080"}, false},
+		{"http proxy", config.BrowserProxyConfig{Server: "http://127.0.0.1:8080"}, true},
+		{"https proxy", config.BrowserProxyConfig{Server: "https://proxy.example:443"}, true},
 		{"bypass list sends some hosts direct", config.BrowserProxyConfig{Server: "socks5://127.0.0.1:9050", BypassList: []string{"*.internal"}}, false},
 		{"credentials only", config.BrowserProxyConfig{Username: "bob"}, false},
 	} {
 		if got := proxyResolvesNames(&config.RuntimeConfig{Proxy: tc.proxy}); got != tc.want {
+			t.Errorf("%s: proxyResolvesNames = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+	for _, tc := range []struct {
+		name string
+		cfg  config.RuntimeConfig
+		want bool
+	}{
+		{"attached to a remote browser", config.RuntimeConfig{CDPAttachURL: "wss://abc.cdp.browser-use.com/devtools/browser/x"}, true},
+		{"remote CDP URL", config.RuntimeConfig{RemoteCDPURL: "ws://10.1.2.3:9222/devtools/browser/x"}, true},
+		{"attached to a local browser", config.RuntimeConfig{CDPAttachURL: "ws://127.0.0.1:9222/devtools/browser/x"}, false},
+		{"attached via localhost", config.RuntimeConfig{CDPAttachURL: "http://localhost:9222"}, false},
+	} {
+		if got := proxyResolvesNames(&tc.cfg); got != tc.want {
 			t.Errorf("%s: proxyResolvesNames = %v, want %v", tc.name, got, tc.want)
 		}
 	}

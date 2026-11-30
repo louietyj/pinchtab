@@ -4,11 +4,14 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"net/url"
+	"strings"
 	"sync"
 
 	"github.com/pinchtab/pinchtab/internal/bridge"
 	"github.com/pinchtab/pinchtab/internal/config"
 	"github.com/pinchtab/pinchtab/internal/navguard"
+	"github.com/pinchtab/pinchtab/internal/netguard"
 )
 
 type navigateRuntimeGuard struct {
@@ -94,14 +97,28 @@ func validateNavigateTarget(raw string, allowExplicitInternal bool, trustedResol
 	return v.ValidateTarget(context.Background(), raw, allowExplicitInternal)
 }
 
-// proxyResolvesNames: Chrome sends hostnames unresolved to a socks5 proxy. Any bypass
-// list keeps the local check, rather than reimplementing Chrome's bypass matching.
+// proxyResolvesNames: names are resolved elsewhere, by a browser on another machine
+// or by a proxy (Chrome resolves locally only for socks4), so a local lookup proves
+// nothing. Any bypass list keeps the local check, rather than reimplementing Chrome's
+// bypass matching.
 func proxyResolvesNames(cfg *config.RuntimeConfig) bool {
-	if cfg == nil || cfg.Proxy.HasNoServer() || len(cfg.Proxy.BypassList) > 0 {
+	if cfg == nil {
+		return false
+	}
+	if remoteBrowser(cfg.CDPAttachURL) || remoteBrowser(cfg.RemoteCDPURL) {
+		return true
+	}
+	if cfg.Proxy.HasNoServer() || len(cfg.Proxy.BypassList) > 0 {
 		return false
 	}
 	scheme, _, _, err := config.ParseProxyServer(cfg.Proxy.Server)
-	return err == nil && scheme == "socks5"
+	return err == nil && scheme != "socks4"
+}
+
+// remoteBrowser reports whether a CDP URL points at a browser on another machine.
+func remoteBrowser(cdpURL string) bool {
+	u, err := url.Parse(strings.TrimSpace(cdpURL))
+	return err == nil && u.Hostname() != "" && !netguard.IsLocalHost(u.Hostname())
 }
 
 func parseCIDRs(raw []string) []*net.IPNet {
