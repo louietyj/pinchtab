@@ -3,6 +3,7 @@ package runtime
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -12,6 +13,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	internalurls "github.com/pinchtab/pinchtab/internal/urls"
 )
 
 const cdpVersionBodyLimit = 64 * 1024
@@ -151,7 +154,7 @@ func probeCDPVersionParsed(ctx context.Context, parsed *url.URL, allowedHosts, a
 		if strings.ToLower(parsed.Scheme) == "wss" {
 			httpScheme = "https"
 		}
-		versionURL = (&url.URL{Scheme: httpScheme, Host: parsed.Host, Path: "/json/version"}).String()
+		versionURL = (&url.URL{Scheme: httpScheme, Host: parsed.Host, Path: "/json/version", RawQuery: parsed.RawQuery}).String()
 	case "http", "https":
 		if strings.Contains(parsed.Path, "/devtools/page/") {
 			return CDPVersionProbe{}, netip.Addr{}, fmt.Errorf("page-level CDP URLs are not supported; use a browser-level URL or DevTools origin")
@@ -160,7 +163,8 @@ func probeCDPVersionParsed(ctx context.Context, parsed *url.URL, allowedHosts, a
 			return CDPVersionProbe{}, netip.Addr{}, fmt.Errorf("HTTP cdpUrl must be the DevTools origin or end with /json/version, got %q", parsed.Path)
 		}
 		httpScheme = strings.ToLower(parsed.Scheme)
-		versionURL = (&url.URL{Scheme: httpScheme, Host: parsed.Host, Path: "/json/version"}).String()
+		// Keep the query: hosted browsers (Browser Use) authenticate with ?token=.
+		versionURL = (&url.URL{Scheme: httpScheme, Host: parsed.Host, Path: "/json/version", RawQuery: parsed.RawQuery}).String()
 	default:
 		return CDPVersionProbe{}, netip.Addr{}, fmt.Errorf("unsupported cdpUrl scheme %q", parsed.Scheme)
 	}
@@ -185,26 +189,32 @@ func fetchCDPVersion(ctx context.Context, target string, pinned netip.Addr, port
 	if req.URL.Scheme == "https" {
 		client = tlsCDPHTTPClient()
 	}
+	// Errors name the URL without its query, which may carry a token.
+	redacted := internalurls.RedactForLog(target)
 	resp, err := client.Do(req)
 	if err != nil {
-		return CDPVersionProbe{}, fmt.Errorf("fetch %s: %w", target, err)
+		var urlErr *url.Error
+		if errors.As(err, &urlErr) {
+			err = urlErr.Err
+		}
+		return CDPVersionProbe{}, fmt.Errorf("fetch %s: %w", redacted, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		return CDPVersionProbe{}, fmt.Errorf("fetch %s: HTTP %d", target, resp.StatusCode)
+		return CDPVersionProbe{}, fmt.Errorf("fetch %s: HTTP %d", redacted, resp.StatusCode)
 	}
 	var info struct {
 		WebSocketDebuggerURL string `json:"webSocketDebuggerUrl"`
 	}
-	body, err := readCDPVersionBody(resp.Body, target)
+	body, err := readCDPVersionBody(resp.Body, redacted)
 	if err != nil {
 		return CDPVersionProbe{}, err
 	}
 	if err := json.Unmarshal(body, &info); err != nil {
-		return CDPVersionProbe{}, fmt.Errorf("decode %s: %w", target, err)
+		return CDPVersionProbe{}, fmt.Errorf("decode %s: %w", redacted, err)
 	}
 	if info.WebSocketDebuggerURL == "" {
-		return CDPVersionProbe{}, fmt.Errorf("missing webSocketDebuggerUrl in %s", target)
+		return CDPVersionProbe{}, fmt.Errorf("missing webSocketDebuggerUrl in %s", redacted)
 	}
 	return CDPVersionProbe{VersionURL: target, WebSocketDebuggerURL: info.WebSocketDebuggerURL}, nil
 }
@@ -230,6 +240,11 @@ func normalizeResolvedDevToolsURL(raw string, requested *url.URL, requestedPinne
 	}
 	if wsURL.Host == "" {
 		return "", fmt.Errorf("webSocketDebuggerUrl must include a host")
+	}
+	// The browser may report its endpoint without the token the caller was
+	// given; the WebSocket needs it as much as /json/version did.
+	if wsURL.RawQuery == "" && requested != nil {
+		wsURL.RawQuery = requested.RawQuery
 	}
 	if strings.EqualFold(wsURL.Scheme, "wss") && requested != nil && strings.EqualFold(wsURL.Hostname(), requested.Hostname()) {
 		wsURL.Host = net.JoinHostPort(wsURL.Hostname(), portForScheme("wss", wsURL.Port()))

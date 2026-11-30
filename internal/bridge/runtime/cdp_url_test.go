@@ -193,6 +193,60 @@ func TestNormalizeCDPURL_HTTPJSONVersionResolves(t *testing.T) {
 	}
 }
 
+// A hosted browser (Browser Use) authenticates both /json/version and the
+// WebSocket with ?token= on the URL it hands out.
+func TestNormalizeCDPURL_HTTPKeepsTokenQuery(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/json/version" || r.URL.Query().Get("token") != "s3cret" {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		_, _ = fmt.Fprintf(w, `{"webSocketDebuggerUrl":"ws://%s/devtools/browser/test-id"}`, r.Host)
+	}))
+	defer srv.Close()
+
+	for _, raw := range []string{srv.URL + "?token=s3cret", srv.URL + "/json/version?token=s3cret"} {
+		got, err := NormalizeCDPURL(raw)
+		if err != nil {
+			t.Fatalf("%s: unexpected error: %v", raw, err)
+		}
+		want := "ws://" + strings.TrimPrefix(srv.URL, "http://") + "/devtools/browser/test-id?token=s3cret"
+		if got != want {
+			t.Fatalf("%s: got %q, want %q", raw, got, want)
+		}
+	}
+}
+
+func TestNormalizeCDPURL_KeepsQueryTheBrowserReports(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = fmt.Fprintf(w, `{"webSocketDebuggerUrl":"ws://%s/devtools/browser/test-id?token=fresh"}`, r.Host)
+	}))
+	defer srv.Close()
+
+	got, err := NormalizeCDPURL(srv.URL + "?token=s3cret")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !strings.HasSuffix(got, "/devtools/browser/test-id?token=fresh") {
+		t.Fatalf("got %q, want the browser's own query", got)
+	}
+}
+
+func TestProbeCDPVersion_ErrorOmitsToken(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+	}))
+	defer srv.Close()
+
+	_, err := ProbeCDPVersion(context.Background(), srv.URL+"?token=s3cret", nil)
+	if err == nil || !strings.Contains(err.Error(), "HTTP 401") {
+		t.Fatalf("expected HTTP 401 error, got %v", err)
+	}
+	if strings.Contains(err.Error(), "s3cret") {
+		t.Fatalf("error leaks the token: %v", err)
+	}
+}
+
 func TestProbeCDPVersionHTTPOrigin(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/json/version" {
