@@ -9,8 +9,6 @@ import (
 func init() {
 	providerhooks.Register("cloak", providerhooks.Hooks{
 		CleanupProfile: bridge.CleanupOrphanedChromeProcesses,
-		Shutdown: func() {
-			bridge.KillAllPinchtabChrome()
-		},
+		Shutdown:       bridge.KillServerChrome,
 	})
 }

@@ -1329,7 +1329,7 @@ func TestCleanupStoppedProfile_EmptyBrowserStillRunsCleanupHook(t *testing.T) {
 	t.Cleanup(func() {
 		providerhooks.Register("chrome", providerhooks.Hooks{
 			CleanupProfile: bridge.CleanupOrphanedChromeProcesses,
-			Shutdown:       func() { bridge.KillAllPinchtabChrome() },
+			Shutdown:       bridge.KillServerChrome,
 		})
 	})
 

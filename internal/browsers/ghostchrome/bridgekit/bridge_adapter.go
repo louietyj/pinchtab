@@ -105,9 +105,7 @@ func init() {
 			return NewBridgeAdapter(api, cfg)
 		},
 		CleanupProfile: bridge.CleanupOrphanedChromeProcesses,
-		Shutdown: func() {
-			bridge.KillAllPinchtabChrome()
-		},
+		Shutdown:       bridge.KillServerChrome,
 	})
 }
 

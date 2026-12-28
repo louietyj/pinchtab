@@ -13,7 +13,7 @@ import (
 type Hooks struct {
 	DecorateBridge func(bridge.BridgeAPI, *config.RuntimeConfig) bridge.BridgeAPI
 	CleanupProfile func(string)
-	Shutdown       func()
+	Shutdown       func(profilesDir string)
 }
 
 var (
@@ -47,24 +47,24 @@ func CleanupProfile(browserID, profileDir string) {
 	hooks.CleanupProfile(profileDir)
 }
 
-func Shutdown(browserID string) {
+func Shutdown(browserID, profilesDir string) {
 	mu.RLock()
 	hooks, ok := registry[browserID]
 	mu.RUnlock()
 	if !ok || hooks.Shutdown == nil {
 		return
 	}
-	hooks.Shutdown()
+	hooks.Shutdown(profilesDir)
 }
 
-// ShutdownAll runs every registered provider's shutdown cleanup. Used at
-// signal time so no provider's browser processes can be orphaned regardless
-// of which browser is the configured default. Hooks are copied out under the
-// lock and invoked outside it; they must be idempotent (the built-in ones are
-// process sweeps).
-func ShutdownAll() {
+// ShutdownAll runs every registered provider's shutdown cleanup for the server
+// whose profiles live in profilesDir. Used at signal time so no provider's
+// browser processes can be orphaned regardless of which browser is the
+// configured default. Hooks are copied out under the lock and invoked outside
+// it; they must be idempotent (the built-in ones are process sweeps).
+func ShutdownAll(profilesDir string) {
 	mu.RLock()
-	fns := make([]func(), 0, len(registry))
+	fns := make([]func(string), 0, len(registry))
 	for _, hooks := range registry {
 		if hooks.Shutdown != nil {
 			fns = append(fns, hooks.Shutdown)
@@ -72,6 +72,6 @@ func ShutdownAll() {
 	}
 	mu.RUnlock()
 	for _, fn := range fns {
-		fn()
+		fn(profilesDir)
 	}
 }

@@ -86,26 +86,17 @@ func terminateChromeByProfileDir(profileDir string) int {
 	return len(pids)
 }
 
-func KillAllPinchtabChrome() int {
-	var pids []int
-	seen := make(map[int]bool)
-
-	for _, needle := range []string{"pinchtab-profile", ".pinchtab\\profiles"} {
-		for _, pid := range findPIDsByPowerShell(needle) {
-			if !seen[pid] {
-				seen[pid] = true
-				pids = append(pids, pid)
-			}
-		}
+// KillServerChrome kills the browsers of the server whose profiles are in
+// profilesDir, and those on temp profiles (pinchtab-profile-*), never another
+// server's.
+func KillServerChrome(profilesDir string) {
+	killed := 0
+	for _, needle := range serverChromeNeedles(profilesDir) {
+		killed += taskkillPIDs(findPIDsByPowerShell(needle))
 	}
-
-	if len(pids) == 0 {
-		return 0
+	if killed > 0 {
+		slog.Info("shutdown: killed pinchtab chrome processes", "count", killed)
 	}
-
-	killed := taskkillPIDs(pids)
-	slog.Info("shutdown: killed pinchtab chrome processes", "count", killed)
-	return killed
 }
 
 func CleanupOrphanedChromeProcesses(profileDir string) {

@@ -48,31 +48,22 @@ func CleanupOrphanedChromeProcesses(profileDir string) {
 	}
 }
 
-// Matches both persistent profiles (--user-data-dir=.../profiles/...) and
-// temp profiles (--user-data-dir=.../pinchtab-profile-*). Called on server
-// shutdown — one ps scan, immediate SIGKILL.
-func KillAllPinchtabChrome() int {
-	var pids []int
-	tempPids := findPIDsByNeedle("pinchtab-profile")
-	persistPids := findPIDsByNeedle(".pinchtab/profiles")
-
-	seen := make(map[int]bool)
-	for _, pid := range append(tempPids, persistPids...) {
-		if !seen[pid] {
-			seen[pid] = true
-			pids = append(pids, pid)
+// KillServerChrome kills the browsers of the server whose profiles are in
+// profilesDir, and those on temp profiles (pinchtab-profile-*). Never another
+// server's: one machine can run several. Called on server shutdown, with an
+// immediate SIGKILL.
+func KillServerChrome(profilesDir string) {
+	killed := 0
+	for _, needle := range serverChromeNeedles(profilesDir) {
+		for _, pid := range findPIDsByNeedle(needle) {
+			if syscall.Kill(pid, syscall.SIGKILL) == nil {
+				killed++
+			}
 		}
 	}
-
-	if len(pids) == 0 {
-		return 0
+	if killed > 0 {
+		slog.Info("shutdown: killed pinchtab chrome processes", "count", killed)
 	}
-
-	for _, pid := range pids {
-		_ = syscall.Kill(pid, syscall.SIGKILL)
-	}
-	slog.Info("shutdown: killed pinchtab chrome processes", "count", len(pids))
-	return len(pids)
 }
 
 // Test seam: overridden to simulate process presence without /proc or ps.

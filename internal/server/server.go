@@ -324,7 +324,7 @@ func RunDashboard(cfg *config.RuntimeConfig, version string) {
 			// launchd may SIGKILL us shortly after SIGTERM; kill browser
 			// processes first so a mid-teardown SIGKILL can't orphan them.
 			// The hooks are idempotent process sweeps.
-			providerhooks.ShutdownAll()
+			providerhooks.ShutdownAll(profilesDir)
 			if err := activeStrategy.Stop(); err != nil {
 				slog.Warn("strategy stop failed", "err", err)
 			}
@@ -355,7 +355,7 @@ func RunDashboard(cfg *config.RuntimeConfig, version string) {
 		<-sig
 		// Synchronous kill before the goroutine hop: the supervisor may not
 		// grant us even the scheduling delay of go doShutdown().
-		providerhooks.ShutdownAll()
+		providerhooks.ShutdownAll(profilesDir)
 		go doShutdown()
 		<-sig
 		slog.Warn("force shutdown requested")

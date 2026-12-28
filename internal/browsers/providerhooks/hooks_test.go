@@ -16,14 +16,14 @@ func TestShutdownAllInvokesEveryRegisteredHook(t *testing.T) {
 	})
 
 	called := map[string]int{}
-	Register("alpha", Hooks{Shutdown: func() { called["alpha"]++ }})
-	Register("beta", Hooks{Shutdown: func() { called["beta"]++ }})
+	Register("alpha", Hooks{Shutdown: func(dir string) { called["alpha "+dir]++ }})
+	Register("beta", Hooks{Shutdown: func(dir string) { called["beta "+dir]++ }})
 	Register("no-shutdown-hook", Hooks{})
 
-	ShutdownAll()
-	ShutdownAll() // hooks are documented idempotent; calling twice must be safe
+	ShutdownAll("/p")
+	ShutdownAll("/p") // hooks are documented idempotent; calling twice must be safe
 
-	if called["alpha"] != 2 || called["beta"] != 2 {
+	if called["alpha /p"] != 2 || called["beta /p"] != 2 {
 		t.Fatalf("expected both hooks called twice, got %v", called)
 	}
 }
