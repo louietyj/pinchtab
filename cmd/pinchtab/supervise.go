@@ -191,7 +191,7 @@ func superviseOnce(cmdArgs []string, name string, rest []string, autoshot, stick
 		stdout = capGrepped(grepLines(stdout, grep), filepath.Join(paths.dir, fmt.Sprintf("%04d-%s-grep.txt", paths.count(), name)))
 	}
 	_, _ = os.Stdout.Write(stdout)
-	_, _ = os.Stderr.Write(stderr)
+	_, _ = os.Stderr.Write(renameTool(stderr))
 	return code
 }
 
@@ -682,6 +682,7 @@ func runBatch(globals, flags []string, in *os.File, w io.Writer) int {
 		_, _ = w.Write(out)
 		_, _ = os.Stderr.Write(errOut)
 	}
+	fmt.Fprintln(w, ranIn())
 	return rc
 }
 

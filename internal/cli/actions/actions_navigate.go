@@ -189,6 +189,10 @@ func autoSolveHint(result map[string]any) string {
 		// and a new nav, an AliExpress item page loaded again. Whether the
 		// restart, the time, or a new egress IP did it is not known yet.
 		next = "No solver gets past this block. Restart the browser once (`pinchtab server restart`), then nav to the page again; if it is still blocked, go on without it."
+		if os.Getenv("PINCHTAB_SERVER") != "" {
+			// `server restart` only reaches a server this machine's config runs.
+			next = "No solver gets past this block; go on without the page."
+		}
 	}
 	if msg != "" {
 		return fmt.Sprintf("%sa %s challenge on this page was NOT solved: %s. %s `nav --json` lists each solver's attempt.", lead, challenge, msg, next)

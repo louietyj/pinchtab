@@ -149,6 +149,37 @@ func TestShotPathsMatchTheTier(t *testing.T) {
 	}
 }
 
+func TestAdviceNamesTheCommandTheAgentTypes(t *testing.T) {
+	const advice = "HINT: pinchtab is still solving it. `pinchtab wait --captcha` waits, or: sleep 15; pinchtab snap (pinchtab server restart); pinchtab bought a token"
+	t.Setenv("PINCHTAB_NAME", "")
+	t.Setenv("PINCHTAB_COMMAND", "")
+	if got := string(renameTool([]byte(advice))); got != advice {
+		t.Errorf("plain pinchtab changed the advice: %s", got)
+	}
+	t.Setenv("PINCHTAB_NAME", "pinchtab-home")
+	want := "HINT: pinchtab is still solving it. `pinchtab-home wait --captcha` waits, or: sleep 15; pinchtab-home snap (pinchtab-home server restart); pinchtab bought a token"
+	if got := string(renameTool([]byte(advice))); got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+	if got := string(renameTool([]byte(want))); got != want {
+		t.Errorf("renaming twice changed it: %s", got)
+	}
+}
+
+func TestABatchEndsWithTheBrowserItRanIn(t *testing.T) {
+	t.Setenv("PINCHTAB_COMMAND", "")
+	t.Setenv("PINCHTAB_NAME", "pinchtab-uk")
+	t.Setenv(aboutEnv, "Browser Use, gb residential")
+	if got, want := ranIn(), "ran in pinchtab-uk: Browser Use, gb residential"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	t.Setenv(aboutEnv, "")
+	t.Setenv("PINCHTAB_COMMAND", "pinchtab-windows --box laptop")
+	if got, want := ranIn(), "ran in pinchtab-windows --box laptop"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
 func TestListShotsShowsTheLastTenAndClears(t *testing.T) {
 	p := shotPathsIn(t)
 	var w bytes.Buffer

@@ -25,6 +25,7 @@ EOF
 ```
 1 OK nav https://example.com
 shot 0001 in /root/pinchtab-shots/, also latest-small.jpg
+ran in pinchtab
 ```
 
 ## The loop: look, then act on what you saw
@@ -90,6 +91,8 @@ the next batch.
 - Earlier steps' shots are kept, numbered; the batch prints their range, and
   `shots` lists the newest ten, so after a failure you can see what step 3
   saw.
+- The last line names the browser the batch ran in. With several browsers, check
+  it is the one you meant.
 - A line reads like a shell command typed after `pinchtab`: quote anything
   with spaces (`click "text:Sign in"`), `$VAR` expands, and `step > file`
   saves that step's output to a file instead of printing it. Nothing else

@@ -247,7 +247,7 @@ func hintRestartIfRunning() {
 		hint = restartHintForMode("")
 	}
 	if hint != "" {
-		output.Hint(hint)
+		output.Hint(string(renameTool([]byte(hint))))
 	}
 }
 

@@ -86,19 +86,11 @@ func collectDownload(client *http.Client, base, token, tabID, guid string, deadl
 
 // collectCommand is the command that picks up download guid later.
 func collectCommand(guid, dst string) string {
-	cmd := toolName() + " wait --download " + guid
+	cmd := output.Tool() + " wait --download " + guid
 	if dst != "" {
 		cmd += " -o " + shellQuote(dst)
 	}
 	return cmd
-}
-
-// toolName is the command the agent types: pinchtab, pinchtab-cloud, ...
-func toolName() string {
-	if name := strings.TrimSpace(os.Getenv("PINCHTAB_NAME")); name != "" {
-		return name
-	}
-	return "pinchtab"
 }
 
 func shellQuote(s string) string {
