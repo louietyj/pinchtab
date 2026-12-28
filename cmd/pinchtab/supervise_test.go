@@ -180,6 +180,17 @@ func TestABatchEndsWithTheBrowserItRanIn(t *testing.T) {
 	}
 }
 
+func TestDataDomeHintOnlyWhenItsFrameIsThere(t *testing.T) {
+	for _, none := range []string{"0\n", "", "Error 409: no current tab\n"} {
+		if got := dataDomeHint([]byte(none)); got != "" {
+			t.Errorf("count %q: unexpected hint %q", none, got)
+		}
+	}
+	if dataDomeHint([]byte("1\n")) == "" {
+		t.Error("no hint with the frame on the page")
+	}
+}
+
 func TestListShotsShowsTheLastTenAndClears(t *testing.T) {
 	p := shotPathsIn(t)
 	var w bytes.Buffer

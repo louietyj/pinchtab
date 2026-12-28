@@ -654,6 +654,12 @@ func runBatch(globals, flags []string, in *os.File, w io.Writer) int {
 			takeShot(p, "captcha", "", env)
 		}
 	}
+	if acted {
+		n, _, _ := runSupervised(append(append([]string{}, globals...), "count", dataDomeFrame), env)
+		if hint := dataDomeHint(n); hint != "" {
+			fmt.Fprintf(w, "HINT: %s\n", hint)
+		}
+	}
 	if last := p.count(); last > first {
 		fmt.Fprintf(w, "shots %04d-%04d in %s/; the last is latest-small.jpg\n", first, last, p.dir)
 	} else if last == first {
@@ -684,6 +690,20 @@ func runBatch(globals, flags []string, in *os.File, w io.Writer) int {
 	}
 	fmt.Fprintln(w, ranIn())
 	return rc
+}
+
+// dataDomeFrame is where DataDome shows its bot check, over the whole page.
+const dataDomeFrame = `css:iframe[src*="captcha-delivery.com/"]`
+
+// dataDomeHint explains a page that looks blank, given how many of those frames
+// it has. It only informs: what the check decided is on the screenshot once it
+// has decided, and reading it is the agent's job.
+func dataDomeHint(count []byte) string {
+	if n, err := strconv.Atoi(strings.TrimSpace(string(count))); err != nil || n == 0 {
+		return ""
+	}
+	return "DataDome's bot check covers this page. It can run by itself for several seconds with the page blank, " +
+		"and then let you in, show a puzzle or refuse. If the screenshot is blank, look again before deciding you're blocked."
 }
 
 // failedOutputLines is the longest end-state output a failed batch prints:
