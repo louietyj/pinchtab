@@ -253,6 +253,25 @@ func TestBuildLaunchArgsStorageQuotaOnlyWhenPositive(t *testing.T) {
 	}
 }
 
+func TestBuildLaunchArgsHeadlessHasAMouse(t *testing.T) {
+	b, ok := browsers.Get("cloak")
+	if !ok {
+		t.Fatal("cloak not registered")
+	}
+	for _, headless := range []bool{true, false} {
+		args, _, err := b.BuildLaunchArgs(browsers.LaunchConfig{Headless: headless})
+		if err != nil {
+			t.Fatalf("headless=%v: error = %v", headless, err)
+		}
+		got := slices.ContainsFunc(args, func(a string) bool {
+			return strings.HasPrefix(a, "--blink-settings=primaryPointerType=4,")
+		})
+		if got != headless {
+			t.Errorf("headless=%v: mouse flag present = %v", headless, got)
+		}
+	}
+}
+
 // Cloak reports a fixed screen, so a larger --window-size gives a viewport wider
 // than the screen.
 func TestBuildLaunchArgsKeepsTheWindowWithinTheReportedScreen(t *testing.T) {

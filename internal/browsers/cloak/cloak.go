@@ -66,6 +66,11 @@ func (Browser) Capabilities() browsers.CapabilitySet {
 	)
 }
 
+// headlessMouseFlag gives pages a mouse (4 = fine pointer, 2 = hover). Headless
+// Chrome reports no pointing device, which no desktop has, and cloak hides that
+// only when it claims Windows.
+const headlessMouseFlag = "--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2"
+
 // BuildLaunchArgs extends the Chrome base flags with CloakBrowser-specific
 // fingerprint flags drawn from cfg.Cloak.
 func (b Browser) BuildLaunchArgs(cfg browsers.LaunchConfig) ([]string, []string, error) {
@@ -115,6 +120,9 @@ func (b Browser) BuildLaunchArgs(cfg browsers.LaunchConfig) ([]string, []string,
 	addFlag("--fingerprint-fonts-dir", c.FontsDir)
 	if c.StorageQuotaMB > 0 {
 		args = append(args, "--fingerprint-storage-quota="+strconv.Itoa(c.StorageQuotaMB))
+	}
+	if cfg.Headless {
+		args = append(args, headlessMouseFlag)
 	}
 
 	return args, env, nil

@@ -468,6 +468,9 @@ flags:
   each launch draws a common desktop size that fits the reported screen; set, it
   must fit that screen (1920x1080, or 1440x900 for `macos`).
 
+Headless CloakBrowser also gets `--blink-settings`, so pages see a mouse. A
+`--blink-settings` in `browser.extraFlags` replaces it.
+
 `disableDefaultStealthArgs` defaults to true for CloakBrowser targets. When set,
 PinchTab keeps its process, profile, tab, extension, and action-control behavior,
 but does not add its own JS stealth overlays or automation-hiding launch flags.
