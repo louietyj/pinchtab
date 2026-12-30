@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -846,7 +847,7 @@ func splitStep(line string, getenv func(string) string) (words []string, redirec
 	expand := func(r []rune, i int) int {
 		// r[i] == '$'; returns the index of the last rune consumed.
 		if i+1 < len(r) && r[i+1] == '{' {
-			end := strings.IndexRune(string(r[i+2:]), '}')
+			end := slices.Index(r[i+2:], '}')
 			if end < 0 {
 				cur.WriteRune('$')
 				return i
@@ -878,7 +879,7 @@ func splitStep(line string, getenv func(string) string) (words []string, redirec
 			redirecting = true
 		case c == '\'':
 			inWord = true
-			end := strings.IndexRune(string(r[i+1:]), '\'')
+			end := slices.Index(r[i+1:], '\'')
 			if end < 0 {
 				return nil, "", fmt.Errorf("unterminated ' quote")
 			}

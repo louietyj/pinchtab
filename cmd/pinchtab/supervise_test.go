@@ -30,6 +30,9 @@ func TestSplitStepQuotesExpandsAndRedirects(t *testing.T) {
 		{`fill e1 "a > b"`, []string{"fill", "e1", "a > b"}, ""},
 		{`fill e1 ""`, []string{"fill", "e1", ""}, ""},
 		{`price $5`, []string{"price", "$5"}, ""},
+		{`eval '"é"' --json`, []string{"eval", `"é"`, "--json"}, ""},
+		{`fill e1 '日本' > /tmp/out.txt`, []string{"fill", "e1", "日本"}, "/tmp/out.txt"},
+		{`eval '` + strings.Repeat("x", 59) + `…` + strings.Repeat("y", 45) + `'`, []string{"eval", strings.Repeat("x", 59) + "…" + strings.Repeat("y", 45)}, ""},
 	}
 	for _, c := range cases {
 		words, redirect, err := splitStep(c.line, getenv)
